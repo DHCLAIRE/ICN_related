@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f4f6; color: #1f2a33; line-height: 1.6;
+         font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 20px; }
+
+  /* one white box per question */
+  fieldset { background: white; border: 1px solid #d5dde3; border-radius: 6px; margin: 0 0 16px; padding: 18px 20px; min-width: 0; }
+  legend { float: left; width: 100%; padding: 0; margin-bottom: 10px; font-weight: bold; }
+  legend + * { clear: both; }
+  .note { margin: 0 0 6px; font-size: 14px; color: #51606c; }
+
+  input, select, textarea, button { font: inherit; color: inherit; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 7px 8px; background: white; border: 1px solid #8b9aa6; border-radius: 4px; }
+  .single { max-width: 360px; }
+  input[type=radio], input[type=checkbox] { width: 20px; height: 20px; accent-color: #1d6379; vertical-align: middle; }
+  :focus-visible { outline: 3px solid #7fb9cc; outline-offset: 1px; }
+
+  .options { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+  .options label { padding: 4px 0; cursor: pointer; }
+
+  /* wide tables scroll sideways on small screens */
+  .table_box { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 6px; text-align: left; border-bottom: 1px solid #e3e9ed; min-width: 92px; }
+  th { font-size: 15px; vertical-align: bottom; }
+  td:first-child { min-width: 120px; }
+
+  button { padding: 12px 40px; background: #1d6379; color: white; border: 0; border-radius: 4px; cursor: pointer; }
+  button:disabled { background: #8b9aa6; cursor: default; }
+  button:hover:enabled { background: #154b5c; }
+</style>
+</head>
+<body>
+<main>
+<h1>語言背景問卷 (LHQ3)</h1>
+
+<form id="form" autocomplete="off">
+  <!-- This hidden button stops the Enter key from sending the form too early -->
+  <button type="submit" disabled hidden></button>
+
+  <? for (const q of questions) { ?>
+  <fieldset>
+    <!-- "Q5_父親" is shown as (5) -->
+    <legend>(<?= q.id.split("_")[0].slice(1) ?>) <?= q.text ?><?= q.required ? "（必填）" : "" ?></legend>
+
+    <? for (const note of q.notes || []) { ?>
+    <p class="note"><?= note ?></p>
+    <? } ?>
+
+    <? if (q.type === "text") { ?>
+    <!-- the pattern means: at least one character that is not a space -->
+    <input class="single" type="text" name="<?= q.id ?>" aria-label="<?= q.text ?>"
+           <? if (q.required) { ?>required pattern=".*\S.*"<? } ?>>
+
+    <? } else if (q.type === "number") { ?>
+    <input class="single" type="number" min="0" step="any" name="<?= q.id ?>" aria-label="<?= q.text ?>">
+
+    <? } else if (q.type === "long_text") { ?>
+    <textarea rows="4" name="<?= q.id ?>" aria-label="<?= q.text ?>"></textarea>
+
+    <? } else if (q.type === "choice") { ?>
+    <div class="options">
+      <? for (const option of q.options) { ?>
+      <label><input type="radio" name="<?= q.id ?>" value="<?= option ?>"> <?= option ?></label>
+      <? } ?>
+    </div>
+
+    <? } else if (q.type === "scale") { ?>
+    <div class="options">
+      <? for (const [i, label] of q.scale.entries()) { ?>
+      <label><input type="radio" name="<?= q.id ?>" value="<?= i + 1 ?>"> <?= i + 1 ?> <?= label ?></label>
+      <? } ?>
+    </div>
+
+    <? } else if (q.type === "table") { ?>
+    <div class="table_box">
+    <table>
+      <tr>
+        <? if ("row_header" in q) { ?><th><?= q.row_header ?></th><? } ?>
+        <? for (const column in q.columns) { ?><th><?= column ?></th><? } ?>
+      </tr>
+      <? for (const row of q.rows) { ?>
+      <tr>
+        <? if ("row_header" in q) { ?><td><?= row ?></td><? } ?>
+        <? for (const column in q.columns) {
+             const type = q.columns[column];
+             const name = cellName(q.id, row, column); ?>
+        <td>
+          <? if (type === "text") { ?>
+          <input type="text" name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+          <? } else if (type === "number") { ?>
+          <input type="number" min="0" step="any" name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+          <? } else if (type === "check") { ?>
+          <input type="checkbox" value="1" name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+          <? } else if (type === "scale") { ?>
+          <select name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+            <option value=""></option>
+            <? for (const [i, label] of q.scale.entries()) { ?><option value="<?= i + 1 ?>"><?= i + 1 ?> <?= label ?></option><? } ?>
+          </select>
+          <? } ?>
+        </td>
+        <? } ?>
+      </tr>
+      <? } ?>
+    </table>
+    </div>
+    <? } ?>
+  </fieldset>
+  <? } ?>
+
+  <button type="submit" id="submit_button">送出問卷</button>
+  <p id="message" role="alert"></p>
+</form>
+
+<div id="done" hidden>
+  <h2>問卷已送出，謝謝您的參與！</h2>
+  <p>您現在可以關閉這個網頁。</p>
+</div>
+
+<p class="note" style="margin-top: 32px">Language History Questionnaire (LHQ3)：<a target="_blank" href="https://blclab.org/lhq3/">https://blclab.org/lhq3/</a></p>
+</main>
+
+<script>
+  const form = document.getElementById("form");
+  const button = document.getElementById("submit_button");
+  const message = document.getElementById("message");
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();    // stay on this page; the answers are sent by google.script.run below
+    button.disabled = true;    // so that nobody submits twice
+    message.textContent = "傳送中，請稍候…";
+
+    const answers = Object.fromEntries(new FormData(form));
+    google.script.run
+      .withSuccessHandler(showDone)
+      .withFailureHandler(showError)
+      .saveAnswers(answers);    // this function is in Code.gs
+  });
+
+  function showDone() {
+    form.hidden = true;
+    document.getElementById("done").hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  // The answers stay on the page, so the participant can simply press the button again
+  function showError() {
+    button.disabled = false;
+    message.textContent = "傳送失敗，您的答案尚未送出。請檢查網路連線，然後再按一次「送出問卷」。";
+  }
+</script>
+</body>
+</html>
