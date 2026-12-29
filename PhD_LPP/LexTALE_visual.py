@@ -8,7 +8,11 @@ One lexical decision procedure (word / nonword), looped over three languages:
     L1 = Mandarin, L2 = English, L3 = French
 The language order is chosen from a menu (1-6) at the start of each session.
 
-Before the first run: fill in "words" and "nonwords" for each language in STIMULI_DICT.
+Before the first run: fill in one word list per language, the csv files in STIM_DATA_PATH_STR.
+Each file has 3 columns:
+    Index       position of the item; items are always shown in this order, never shuffled
+    word        the item to display
+    word_type   1 = real word, 0 = pseudoword
 
 Output, saved in RESULT_DATA_PATH_STR once per session:
     <sub_id>_<time>_LexTALE_trials.csv    one row per trial, all three languages
@@ -18,7 +22,6 @@ Press Esc on any screen that waits for a key to stop early; finished trials are 
 """
 
 import os
-import random
 import sys
 from datetime import datetime
 
@@ -27,11 +30,11 @@ from psychopy import visual, core, event
 
 # ------------------------------------------------------------------ settings
 
-# Fill in the word lists here, e.g. "words": ["apple", "table"], "nonwords": ["plome"]
+# "file" is the word list (columns: Index, word, word_type) inside STIM_DATA_PATH_STR
 STIMULI_DICT = {
-    "L1": {"language": "Mandarin", "label": "中文", "words": [], "nonwords": []},
-    "L2": {"language": "English",  "label": "英文", "words": [], "nonwords": []},
-    "L3": {"language": "French",   "label": "法文", "words": [], "nonwords": []},
+    "L1": {"language": "Mandarin", "label": "中文", "file": "LexTALE_L1_Mandarin.csv"},
+    "L2": {"language": "English",  "label": "英文", "file": "LexTALE_L2_English.csv"},
+    "L3": {"language": "French",   "label": "法文", "file": "LexTALE_L3_French.csv"},
 }
 
 SEQUENCES_DICT = {
@@ -43,15 +46,19 @@ SEQUENCES_DICT = {
     "6": ["L3", "L2", "L1"],
 }
 
-RESULT_DATA_PATH_STR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "LexTALE_results")
+SCRIPT_PATH_STR = os.path.dirname(os.path.abspath(__file__))
+STIM_DATA_PATH_STR = os.path.join(SCRIPT_PATH_STR, "LexTALE_stimuli")
+RESULT_DATA_PATH_STR = os.path.join(SCRIPT_PATH_STR, "LexTALE_results")
 
 WORD_KEY_STR = "z"
 NONWORD_KEY_STR = "slash"
 QUIT_KEY_STR = "escape"
 
+# What each key means, in the same coding as word_type: 1 = real word, 0 = pseudoword
+RESPONSE_DICT = {WORD_KEY_STR: 1, NONWORD_KEY_STR: 0}
+
 FIXATION_SEC_INT = 1
 MAX_WAIT_SEC_INT = 5            # response time limit; None = wait until a key is pressed
-SHUFFLE_TRIALS_BOOL = True      # False = all words, then all nonwords, in the order listed
 FULLSCREEN_BOOL = True
 
 # A font with both Chinese and French characters; change it if characters show up as boxes
@@ -92,19 +99,52 @@ class QuitExperiment(Exception):
 
 # ------------------------------------------------------------------ set-up
 
-def check_stimuli():
-    """Return a list of problems in STIMULI_DICT (empty list = ready to run)."""
+def load_word_list(file_STR):
+    """
+    Read one word list csv.
+    Return (items, problems): items = [(Index, word, word_type), ...] in Index order,
+    problems = list of messages (empty list = ready to run).
+    """
+    path_STR = os.path.join(STIM_DATA_PATH_STR, file_STR)
+    try:
+        # Everything is read as text, so that words such as "null" or "nan" stay words
+        words_DF = pd.read_csv(path_STR, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    except FileNotFoundError:
+        return [], ["file not found: " + path_STR]
+    except UnicodeDecodeError:
+        return [], ['not saved as UTF-8 (in Excel, save as "CSV UTF-8")']
+    except (pd.errors.EmptyDataError, pd.errors.ParserError):
+        return [], ["empty, or not a comma-separated csv file"]
+
+    words_DF.columns = words_DF.columns.str.strip()
+    missing_LIST = [c_STR for c_STR in ("Index", "word", "word_type") if c_STR not in words_DF.columns]
+    if missing_LIST:
+        return [], ["missing column: " + ", ".join(missing_LIST)]
+
+    items_LIST = []
     problems_LIST = []
-    for code_STR, info_DICT in STIMULI_DICT.items():
-        name_STR = "%s (%s)" % (code_STR, info_DICT["language"])
-        for kind_STR in ("words", "nonwords"):
-            if not info_DICT[kind_STR]:
-                problems_LIST.append('%s: "%s" is empty' % (name_STR, kind_STR))
-        items_LIST = info_DICT["words"] + info_DICT["nonwords"]
-        repeated_LIST = sorted({i_STR for i_STR in items_LIST if items_LIST.count(i_STR) > 1})
+    for row_INT, row_TUPLE in enumerate(zip(words_DF["Index"], words_DF["word"], words_DF["word_type"]), start=2):
+        index_STR, word_STR, type_STR = [str(v_STR).strip() for v_STR in row_TUPLE]
+        if not (index_STR or word_STR or type_STR):
+            continue    # empty row, often left at the end by Excel
+        if not index_STR.isdecimal():
+            problems_LIST.append('row %d: Index "%s" is not a whole number' % (row_INT, index_STR))
+        elif not word_STR:
+            problems_LIST.append("row %d: word is empty" % row_INT)
+        elif type_STR not in ("0", "1"):
+            problems_LIST.append('row %d: word_type "%s" is not 1 or 0' % (row_INT, type_STR))
+        else:
+            items_LIST.append((int(index_STR), word_STR, int(type_STR)))
+
+    for column_INT, column_STR in enumerate(("Index", "word")):
+        values_LIST = [str(item_TUPLE[column_INT]) for item_TUPLE in items_LIST]
+        repeated_LIST = sorted({v_STR for v_STR in values_LIST if values_LIST.count(v_STR) > 1})
         if repeated_LIST:
-            problems_LIST.append("%s: listed more than once: %s" % (name_STR, ", ".join(repeated_LIST)))
-    return problems_LIST
+            problems_LIST.append("%s listed more than once: %s" % (column_STR, ", ".join(repeated_LIST)))
+    if not problems_LIST and {item_TUPLE[2] for item_TUPLE in items_LIST} != {0, 1}:
+        problems_LIST.append("needs both real words (1) and pseudowords (0)" if items_LIST
+                             else "no words filled in yet")
+    return sorted(items_LIST), problems_LIST
 
 
 def ask_session_info():
@@ -156,31 +196,31 @@ def run_trial(win, rt_clock, stim_STR):
     return key_STR, round(rt_FLOAT * 1000, 1)
 
 
-def run_language(win, rt_clock, code_STR, part_INT, session_DICT, results_LIST):
-    """Run the lexical decision task for one language, appending one dict per trial to results_LIST."""
+def run_language(win, rt_clock, code_STR, items_LIST, part_INT, session_DICT, results_LIST):
+    """
+    Run the lexical decision task for one language, in the fixed order of its word list.
+    One dict per trial is appended to results_LIST.
+    ACC = 1 if the response matches the word_type given in the word list, otherwise 0.
+    """
     info_DICT = STIMULI_DICT[code_STR]
     for text_STR in INSTRUCTIONS_LANGUAGE_LIST:
         display_ins(win, text_STR.format(part=part_INT, label=info_DICT["label"]))
 
-    trials_LIST = ([(s_STR, "word") for s_STR in info_DICT["words"]]
-                   + [(s_STR, "nonword") for s_STR in info_DICT["nonwords"]])
-    if SHUFFLE_TRIALS_BOOL:
-        random.shuffle(trials_LIST)
-
-    for trial_no_INT, (stim_STR, stim_type_STR) in enumerate(trials_LIST, start=1):
+    for trial_no_INT, (index_INT, stim_STR, word_type_INT) in enumerate(items_LIST, start=1):
         key_STR, rt_FLOAT = run_trial(win, rt_clock, stim_STR)
-        response_STR = {WORD_KEY_STR: "word", NONWORD_KEY_STR: "nonword"}.get(key_STR, "no_response")
+        response_INT = RESPONSE_DICT.get(key_STR)    # 1 = real word, 0 = pseudoword, None = no response
         results_LIST.append({**session_DICT,
                              "Part": part_INT,
                              "Language_code": code_STR,
                              "Language": info_DICT["language"],
                              "Trial": trial_no_INT,
+                             "Index": index_INT,
                              "Stimuli": stim_STR,
-                             "Stim_type": stim_type_STR,
+                             "Word_type": word_type_INT,
                              "Keypress": key_STR,
-                             "Response": response_STR,
+                             "Response": "no_response" if response_INT is None else response_INT,
                              "RT_ms": rt_FLOAT,
-                             "ACC": int(response_STR == stim_type_STR)})
+                             "ACC": int(response_INT == word_type_INT)})
 
 
 # ------------------------------------------------------------------ results
@@ -192,8 +232,8 @@ def summarise(trials_DF):
     LexTALE_score = mean of the word ACC and the nonword ACC.
     """
     def one_row(data_DF, code_STR, language_STR):
-        words_DF = data_DF[data_DF["Stim_type"] == "word"]
-        nonwords_DF = data_DF[data_DF["Stim_type"] == "nonword"]
+        words_DF = data_DF[data_DF["Word_type"] == 1]
+        nonwords_DF = data_DF[data_DF["Word_type"] == 0]
 
         def correct_rt(d_DF):
             return d_DF.loc[d_DF["ACC"] == 1, "RT_ms"].mean()
@@ -245,12 +285,15 @@ def save_results(results_LIST, sub_id_STR, time_stamp_STR):
 
 if __name__ == "__main__":
 
-    # Step_1: check that the word lists are filled in; stop here if not
-    problems_LIST = check_stimuli()
-    if problems_LIST:
-        print("Please fix the word lists in STIMULI_DICT first:")
-        for p_STR in problems_LIST:
-            print("  -", p_STR)
+    # Step_1: load the three word lists; stop here if any of them has a problem
+    word_lists_DICT = {}
+    ready_BOOL = True
+    for code_STR, info_DICT in STIMULI_DICT.items():
+        word_lists_DICT[code_STR], problems_LIST = load_word_list(info_DICT["file"])
+        for problem_STR in problems_LIST:
+            print("Please fix %s: %s" % (info_DICT["file"], problem_STR))
+            ready_BOOL = False
+    if not ready_BOOL:
         core.quit()
 
     # Step_2: key in the subject ID and choose the language sequence (1-6)
@@ -276,7 +319,7 @@ if __name__ == "__main__":
 
         # Step_6: run the same LDT procedure three times, once per language
         for part_INT, code_STR in enumerate(sequence_LIST, start=1):
-            run_language(win, rt_clock, code_STR, part_INT, session_DICT, results_LIST)
+            run_language(win, rt_clock, code_STR, word_lists_DICT[code_STR], part_INT, session_DICT, results_LIST)
 
         # Step_7: show the ending screen
         display_ins(win, INSTRUCTIONS_END_STR)
