@@ -9,8 +9,9 @@ One lexical decision procedure (word / nonword), looped over three languages:
 The language order is chosen from a menu (1-6) at the start of each session.
 
 Before the first run: fill in one word list per language, the csv files in STIM_DATA_PATH_STR.
-Each file has 3 columns:
+Each file has 3 columns (upper or lower case does not matter):
     Index       position of the item; items are always shown in this order, never shuffled
+                0 = practice item: shown first and saved, but not counted in ACC, RT or the score
     word        the item to display
     word_type   1 = real word, 0 = pseudoword
 
@@ -33,7 +34,7 @@ from psychopy import visual, core, event
 # "file" is the word list (columns: Index, word, word_type) inside STIM_DATA_PATH_STR
 STIMULI_DICT = {
     "L1": {"language": "Mandarin", "label": "中文", "file": "LexTALE_L1_Mandarin.csv"},
-    "L2": {"language": "English",  "label": "英文", "file": "LexTALE_L2_English.csv"},
+    "L2": {"language": "English",  "label": "英文", "file": "LexTale_ENG_stim.csv"},
     "L3": {"language": "French",   "label": "法文", "file": "LexTALE_L3_French.csv"},
 }
 
@@ -58,7 +59,6 @@ QUIT_KEY_STR = "escape"
 RESPONSE_DICT = {WORD_KEY_STR: 1, NONWORD_KEY_STR: 0}
 
 FIXATION_SEC_INT = 1
-MAX_WAIT_SEC_INT = 5            # response time limit; None = wait until a key is pressed
 FULLSCREEN_BOOL = True
 
 # A font with both Chinese and French characters; change it if characters show up as boxes
@@ -102,7 +102,8 @@ class QuitExperiment(Exception):
 def load_word_list(file_STR):
     """
     Read one word list csv.
-    Return (items, problems): items = [(Index, word, word_type), ...] in Index order,
+    Return (items, problems): items = [(Index, word, word_type), ...] in Index order
+    (practice items, Index 0, first and in the order of the file),
     problems = list of messages (empty list = ready to run).
     """
     path_STR = os.path.join(STIM_DATA_PATH_STR, file_STR)
@@ -116,14 +117,14 @@ def load_word_list(file_STR):
     except (pd.errors.EmptyDataError, pd.errors.ParserError):
         return [], ["empty, or not a comma-separated csv file"]
 
-    words_DF.columns = words_DF.columns.str.strip()
-    missing_LIST = [c_STR for c_STR in ("Index", "word", "word_type") if c_STR not in words_DF.columns]
+    words_DF.columns = words_DF.columns.str.strip().str.lower()
+    missing_LIST = [c_STR for c_STR in ("index", "word", "word_type") if c_STR not in words_DF.columns]
     if missing_LIST:
         return [], ["missing column: " + ", ".join(missing_LIST)]
 
     items_LIST = []
     problems_LIST = []
-    for row_INT, row_TUPLE in enumerate(zip(words_DF["Index"], words_DF["word"], words_DF["word_type"]), start=2):
+    for row_INT, row_TUPLE in enumerate(zip(words_DF["index"], words_DF["word"], words_DF["word_type"]), start=2):
         index_STR, word_STR, type_STR = [str(v_STR).strip() for v_STR in row_TUPLE]
         if not (index_STR or word_STR or type_STR):
             continue    # empty row, often left at the end by Excel
@@ -138,13 +139,15 @@ def load_word_list(file_STR):
 
     for column_INT, column_STR in enumerate(("Index", "word")):
         values_LIST = [str(item_TUPLE[column_INT]) for item_TUPLE in items_LIST]
+        if column_STR == "Index":
+            values_LIST = [v_STR for v_STR in values_LIST if v_STR != "0"]    # practice items share Index 0
         repeated_LIST = sorted({v_STR for v_STR in values_LIST if values_LIST.count(v_STR) > 1})
         if repeated_LIST:
             problems_LIST.append("%s listed more than once: %s" % (column_STR, ", ".join(repeated_LIST)))
-    if not problems_LIST and {item_TUPLE[2] for item_TUPLE in items_LIST} != {0, 1}:
+    if not problems_LIST and {item_TUPLE[2] for item_TUPLE in items_LIST if item_TUPLE[0] > 0} != {0, 1}:
         problems_LIST.append("needs both real words (1) and pseudowords (0)" if items_LIST
                              else "no words filled in yet")
-    return sorted(items_LIST), problems_LIST
+    return sorted(items_LIST, key=lambda item_TUPLE: item_TUPLE[0]), problems_LIST
 
 
 def ask_session_info():
@@ -174,7 +177,10 @@ def display_ins(win, text_STR):
 
 
 def run_trial(win, rt_clock, stim_STR):
-    """Fixation, then the stimulus until a response. Return (key, RT in ms), or (None, None) on timeout."""
+    """
+    Fixation, then the stimulus, which stays until a response key is pressed (no time limit).
+    Return (key, RT in ms).
+    """
     visual.TextStim(win=win, font=FONT_STR, text="+", height=48).draw()
     win.flip()
     core.wait(FIXATION_SEC_INT)
@@ -185,11 +191,8 @@ def run_trial(win, rt_clock, stim_STR):
     win.callOnFlip(rt_clock.reset)
     win.flip()
 
-    keys_LIST = event.waitKeys(maxWait=MAX_WAIT_SEC_INT if MAX_WAIT_SEC_INT is not None else float("inf"),
-                               keyList=[WORD_KEY_STR, NONWORD_KEY_STR, QUIT_KEY_STR],
+    keys_LIST = event.waitKeys(keyList=[WORD_KEY_STR, NONWORD_KEY_STR, QUIT_KEY_STR],
                                timeStamped=rt_clock, clearEvents=False)
-    if not keys_LIST:
-        return None, None
     key_STR, rt_FLOAT = keys_LIST[0]
     if key_STR == QUIT_KEY_STR:
         raise QuitExperiment
@@ -208,7 +211,7 @@ def run_language(win, rt_clock, code_STR, items_LIST, part_INT, session_DICT, re
 
     for trial_no_INT, (index_INT, stim_STR, word_type_INT) in enumerate(items_LIST, start=1):
         key_STR, rt_FLOAT = run_trial(win, rt_clock, stim_STR)
-        response_INT = RESPONSE_DICT.get(key_STR)    # 1 = real word, 0 = pseudoword, None = no response
+        response_INT = RESPONSE_DICT[key_STR]    # 1 = real word, 0 = pseudoword
         results_LIST.append({**session_DICT,
                              "Part": part_INT,
                              "Language_code": code_STR,
@@ -218,7 +221,7 @@ def run_language(win, rt_clock, code_STR, items_LIST, part_INT, session_DICT, re
                              "Stimuli": stim_STR,
                              "Word_type": word_type_INT,
                              "Keypress": key_STR,
-                             "Response": "no_response" if response_INT is None else response_INT,
+                             "Response": response_INT,
                              "RT_ms": rt_FLOAT,
                              "ACC": int(response_INT == word_type_INT)})
 
@@ -228,7 +231,7 @@ def run_language(win, rt_clock, code_STR, items_LIST, part_INT, session_DICT, re
 def summarise(trials_DF):
     """
     ACC (%) and mean RT (ms) for each language, plus an overall row.
-    A timeout counts as an error in ACC and is left out of every RT mean.
+    Practice items (Index 0) must be left out before calling this.
     LexTALE_score = mean of the word ACC and the nonword ACC.
     """
     def one_row(data_DF, code_STR, language_STR):
@@ -247,7 +250,6 @@ def summarise(trials_DF):
                 "N_nonwords": len(nonwords_DF),
                 "N_words_correct": words_DF["ACC"].sum(),
                 "N_nonwords_correct": nonwords_DF["ACC"].sum(),
-                "N_no_response": (data_DF["Response"] == "no_response").sum(),
                 "ACC_all": data_DF["ACC"].mean() * 100,
                 "ACC_words": words_DF["ACC"].mean() * 100,
                 "ACC_nonwords": nonwords_DF["ACC"].mean() * 100,
@@ -257,7 +259,6 @@ def summarise(trials_DF):
                 "RT_correct_words": correct_rt(words_DF),
                 "RT_correct_nonwords": correct_rt(nonwords_DF)}
 
-    trials_DF = trials_DF.assign(RT_ms=pd.to_numeric(trials_DF["RT_ms"]))
     rows_LIST = [one_row(data_DF, code_STR, data_DF["Language"].iloc[0])
                  for code_STR, data_DF in trials_DF.groupby("Language_code", sort=False)]
     overall_DICT = one_row(trials_DF, "ALL", "ALL")
@@ -275,7 +276,11 @@ def save_results(results_LIST, sub_id_STR, time_stamp_STR):
     trials_DF.to_csv(base_STR + "trials.csv", index=False, encoding="utf-8-sig")
     print("Saved:", base_STR + "trials.csv")
 
-    summary_DF = summarise(trials_DF)
+    scored_DF = trials_DF[trials_DF["Index"] > 0]    # leave out the practice items
+    if scored_DF.empty:
+        print("Only practice items were run, no summary saved.")
+        return
+    summary_DF = summarise(scored_DF)
     summary_DF.to_csv(base_STR + "summary.csv", index=False, encoding="utf-8-sig")
     print("Saved:", base_STR + "summary.csv")
     print(summary_DF[["Language", "ACC_all", "LexTALE_score", "RT_correct"]].to_string(index=False))
