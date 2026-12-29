@@ -243,38 +243,52 @@ def save_results(results_LIST, sub_id_STR, time_stamp_STR):
 
 # ------------------------------------------------------------------ main
 
-def main():
+if __name__ == "__main__":
+
+    # Step_1: check that the word lists are filled in; stop here if not
     problems_LIST = check_stimuli()
     if problems_LIST:
         print("Please fix the word lists in STIMULI_DICT first:")
         for p_STR in problems_LIST:
             print("  -", p_STR)
-        return
+        core.quit()
 
+    # Step_2: key in the subject ID and choose the language sequence (1-6)
     sub_id_STR, sequence_LIST = ask_session_info()
+
+    # Step_3: prepare the session info, the result folder and the list that collects every trial
     now_DATETIME = datetime.now()
     session_DICT = {"Sub_id": sub_id_STR,
                     "Date": now_DATETIME.strftime("%Y-%m-%d"),
                     "Sequence": "-".join(sequence_LIST)}
     os.makedirs(RESULT_DATA_PATH_STR, exist_ok=True)
-
     results_LIST = []
+
+    # Step_4: open the experiment window
     win = visual.Window(color=[-1, -1, -1], units="pix", fullscr=FULLSCREEN_BOOL)
+
     try:
         win.mouseVisible = False
         rt_clock = core.Clock()
+
+        # Step_5: show the opening instructions
         display_ins(win, INSTRUCTIONS_START_STR)
+
+        # Step_6: run the same LDT procedure three times, once per language
         for part_INT, code_STR in enumerate(sequence_LIST, start=1):
             run_language(win, rt_clock, code_STR, part_INT, session_DICT, results_LIST)
+
+        # Step_7: show the ending screen
         display_ins(win, INSTRUCTIONS_END_STR)
+
     except QuitExperiment:
         print("Stopped early with Esc.")
+
     finally:
-        # Also reached after an error, so finished trials are never lost
+        # Step_8: close the window, then calculate and save all the RT & ACC
+        # (also reached after Esc or an error, so finished trials are never lost)
         win.close()
         save_results(results_LIST, sub_id_STR, now_DATETIME.strftime("%Y%m%d-%H%M%S"))
 
-
-if __name__ == "__main__":
-    main()
+    # Step_9: close everything still running in the background
     core.quit()
