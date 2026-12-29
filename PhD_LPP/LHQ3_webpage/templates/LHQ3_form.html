@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語言背景問卷 (LHQ3)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f4f6; color: #1f2a33; line-height: 1.6;
+         font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 20px; }
+
+  /* one white box per question */
+  fieldset { background: white; border: 1px solid #d5dde3; border-radius: 6px; margin: 0 0 16px; padding: 18px 20px; min-width: 0; }
+  legend { float: left; width: 100%; padding: 0; margin-bottom: 10px; font-weight: bold; }
+  legend + * { clear: both; }
+  .note { margin: 0 0 6px; font-size: 14px; color: #51606c; }
+
+  input, select, textarea, button { font: inherit; color: inherit; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 7px 8px; background: white; border: 1px solid #8b9aa6; border-radius: 4px; }
+  .single { max-width: 360px; }
+  input[type=radio], input[type=checkbox] { width: 20px; height: 20px; accent-color: #1d6379; vertical-align: middle; }
+  :focus-visible { outline: 3px solid #7fb9cc; outline-offset: 1px; }
+
+  .options { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+  .options label { padding: 4px 0; cursor: pointer; }
+
+  /* wide tables scroll sideways on small screens */
+  .table_box { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 6px; text-align: left; border-bottom: 1px solid #e3e9ed; min-width: 92px; }
+  th { font-size: 15px; vertical-align: bottom; }
+  td:first-child { min-width: 120px; }
+
+  button { padding: 12px 40px; background: #1d6379; color: white; border: 0; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #154b5c; }
+</style>
+</head>
+<body>
+<main>
+<h1>語言背景問卷 (LHQ3)</h1>
+
+<form action="/submit" method="post" autocomplete="off">
+  <!-- This hidden button stops the Enter key from sending the form too early -->
+  <button type="submit" disabled hidden></button>
+
+  {% for q in questions %}
+  <fieldset>
+    <!-- "Q5_父親" is shown as (5) -->
+    <legend>({{ q.id.split("_")[0][1:] }}) {{ q.text }}{% if q.required %}（必填）{% endif %}</legend>
+
+    {% for note in q.notes %}
+    <p class="note">{{ note }}</p>
+    {% endfor %}
+
+    {% if q.type == "text" %}
+    <!-- the pattern means: at least one character that is not a space -->
+    <input class="single" type="text" name="{{ q.id }}" aria-label="{{ q.text }}"
+           {% if q.required %}required pattern=".*\S.*"{% endif %}>
+
+    {% elif q.type == "number" %}
+    <input class="single" type="number" min="0" step="any" name="{{ q.id }}" aria-label="{{ q.text }}">
+
+    {% elif q.type == "long_text" %}
+    <textarea rows="4" name="{{ q.id }}" aria-label="{{ q.text }}"></textarea>
+
+    {% elif q.type == "choice" %}
+    <div class="options">
+      {% for option in q.options %}
+      <label><input type="radio" name="{{ q.id }}" value="{{ option }}"> {{ option }}</label>
+      {% endfor %}
+    </div>
+
+    {% elif q.type == "scale" %}
+    <div class="options">
+      {% for label in q.scale %}
+      <label><input type="radio" name="{{ q.id }}" value="{{ loop.index }}"> {{ loop.index }} {{ label }}</label>
+      {% endfor %}
+    </div>
+
+    {% elif q.type == "table" %}
+    <div class="table_box">
+    <table>
+      <tr>
+        {% if q.row_header is defined %}<th>{{ q.row_header }}</th>{% endif %}
+        {% for column in q.columns %}<th>{{ column }}</th>{% endfor %}
+      </tr>
+      {% for row in q.rows %}
+      <tr>
+        {% if q.row_header is defined %}<td>{{ row }}</td>{% endif %}
+        {% for column, type in q.columns.items() %}
+        {% set name = cell_name(q.id, row, column) %}
+        <td>
+          {% if type == "text" %}
+          <input type="text" name="{{ name }}" aria-label="{{ row }} {{ column }}">
+          {% elif type == "number" %}
+          <input type="number" min="0" step="any" name="{{ name }}" aria-label="{{ row }} {{ column }}">
+          {% elif type == "check" %}
+          <input type="checkbox" value="1" name="{{ name }}" aria-label="{{ row }} {{ column }}">
+          {% elif type == "scale" %}
+          <select name="{{ name }}" aria-label="{{ row }} {{ column }}">
+            <option value=""></option>
+            {% for label in q.scale %}<option value="{{ loop.index }}">{{ loop.index }} {{ label }}</option>{% endfor %}
+          </select>
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+
+  <button type="submit">送出問卷</button>
+</form>
+
+<p class="note" style="margin-top: 32px">Language History Questionnaire (LHQ3)：<a href="https://blclab.org/lhq3/">https://blclab.org/lhq3/</a></p>
+</main>
+</body>
+</html>
