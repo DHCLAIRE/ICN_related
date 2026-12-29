@@ -5,8 +5,8 @@ Participants open a link, and every finished questionnaire becomes one new row i
 Questions 23 and 24 are left out; the other questions keep their original numbers.
 
 How to set it up:
-    1. Create a new Google Sheet, then open Extensions > Apps Script.
-    2. Replace everything in Code.gs with this file.
+    1. Create a new Google Sheet and copy its link into SHEET_LINK_STR below.
+    2. Open https://script.google.com, press New project, and replace everything in Code.gs with this file.
     3. Press + > HTML, name the file Index, and replace everything in it with Index.html. Save.
     4. Press Deploy > New deployment > Web app, and choose
            Execute as: Me          Who has access: Anyone
@@ -22,6 +22,9 @@ Column names in the sheet:
     Q13_小學_教學語言       question 13, row 小學, column 教學語言
 Ratings are saved as 1-7, ticked boxes as 1. Anything not answered is left empty.
 */
+
+// Paste the link of your Google Sheet between the quotation marks
+const SHEET_LINK_STR = "PASTE_YOUR_GOOGLE_SHEET_LINK_HERE";
 
 const SHEET_NAME_STR = "LHQ3";    // the tab that collects the answers; it is made automatically
 
@@ -160,6 +163,13 @@ const QUESTIONS_LIST = [
 
 // ------------------------------------------------------------------ functions
 
+// Run this once in the editor before deploying: it checks the link and makes the "LHQ3" tab
+function testSheet() {
+  getAnswerSheet(["Date"].concat(listAnswerNames()));
+  console.log("OK! The answers will be saved in: " + SHEET_LINK_STR);
+}
+
+
 // Google runs this function when somebody opens the link: it shows the questionnaire (Index.html)
 function doGet() {
   const template = HtmlService.createTemplateFromFile("Index");
@@ -225,7 +235,7 @@ function saveAnswers(answers) {
 
 // Return the tab that collects the answers; make it, with the column names, if it is not there yet
 function getAnswerSheet(columnNames) {
-  const file = SpreadsheetApp.getActiveSpreadsheet();
+  const file = SpreadsheetApp.openByUrl(SHEET_LINK_STR);
   let sheet = file.getSheetByName(SHEET_NAME_STR);
   if (sheet === null) {
     sheet = file.insertSheet(SHEET_NAME_STR);
