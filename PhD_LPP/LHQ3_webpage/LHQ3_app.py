@@ -45,7 +45,7 @@ FIRST_YEAR_INT = 1970    # the menu of years goes from the current year back to 
 
 # ------------------------------------------------------------------ questions
 
-EDUCATION_LIST = ["研究生 (博士)", "研究生 (碩士)", "本科(學士)", "高中", "初中", "小學", "其他"]
+EDUCATION_LIST = ["博士", "碩士", "學士", "高中", "國中", "小學", "其他"]
 
 # The labels of the 1-7 scales, from 1 to 7
 FREQUENCY_LIST = ["從不", "很少", "偶爾", "有時", "經常", "常常", "總是"]
@@ -70,11 +70,11 @@ COLLEAGUE_NOTE_STR = "**同事包括工作環境中的任何人（例如，如�
 QUESTIONS_LIST = [
     {"id": "Q1", "type": "mixed", "text": "受試者編號", "required": True},
     {"id": "Q2", "type": "number", "text": "年齡"},
-    {"id": "Q3", "type": "choice", "text": "性別", "options": ["男", "女", "其他", "無關"]},
+    {"id": "Q3", "type": "choice", "text": "性別", "options": ["男", "女", "非二元性別", "不願意透露"]},
     {"id": "Q4", "type": "choice", "text": "教育水準", "options": EDUCATION_LIST},
     {"id": "Q5_父親", "type": "choice", "text": "父母的教育水準：父親", "options": EDUCATION_LIST},
     {"id": "Q5_母親", "type": "choice", "text": "父母的教育水準：母親", "options": EDUCATION_LIST},
-    {"id": "Q6", "type": "choice", "text": "慣用手", "options": ["右利手", "左利手", "雙利手"]},
+    {"id": "Q6", "type": "choice", "text": "慣用手", "options": ["右撇子", "左撇子", "雙撇子"]},
 
     {"id": "Q7", "type": "table",
      "text": "請依序填寫您的母語及曾經研讀或習得的其他語言，並輸入在聽說讀寫各方面開始使用這些語言的年齡以及使用每種語言的總年數。",
@@ -108,7 +108,7 @@ QUESTIONS_LIST = [
     {"id": "Q13", "type": "table",
      "text": "請列出每個教育階段您的老師的教學語言。在任何教育階段，如果教學語言出現轉換，請您也列出“轉換後”的語言名稱。如果你曾經歷過任何階段的雙語教學，請選擇“雙語教學”。",
      "row_header": "教育階段",
-     "rows": ["小學", "初中", "高中", "大學(學士)", "研究生(碩士)", "研究生(博士)"],
+     "rows": ["小學", "國中", "高中", "學士", "碩士", "博士"],
      "columns": {"教學語言": "text", "(轉換後的語言)": "text", "雙語教學": "check"}},
 
     {"id": "Q14", "type": "scale",
