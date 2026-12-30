@@ -41,6 +41,8 @@ RESULT_DATA_PATH_STR = os.path.join(SCRIPT_PATH_STR, "LHQ3_results")
 HOST_STR = "127.0.0.1"
 PORT_INT = 8000
 
+FIRST_YEAR_INT = 1970    # the menu of years goes from the current year back to this one
+
 # ------------------------------------------------------------------ questions
 
 EDUCATION_LIST = ["研究生 (博士)", "研究生 (碩士)", "本科(學士)", "高中", "初中", "小學", "其他"]
@@ -56,14 +58,17 @@ PARTNER_NOTE_STR = "*如果您未將伴侶包括在家人內，請將其包括�
 COLLEAGUE_NOTE_STR = "**同事包括工作環境中的任何人（例如，如果您是老師，請把學生歸為同事）。"
 
 # One dict per question. "type" is one of:
-#   text / number / long_text    one box to type in
+#   text                         words only, no digits
+#   number                       digits only (a decimal point is allowed, e.g. 1.5)
+#   mixed                        words and digits, e.g. an ID or a test score such as B2
+#   long_text                    a big box, words and digits
 #   choice                       pick one of "options"
 #   scale                        pick 1-7, labelled by "scale"
 #   table                        "rows" x "columns"; each column has its own type:
-#                                text / number / scale / check (a box to tick)
+#                                text / number / mixed / scale / check (a box to tick) / year (a menu of years)
 # In a table, "row_header" is the title above the row names (only for rows that have names).
 QUESTIONS_LIST = [
-    {"id": "Q1", "type": "text", "text": "受試者編號", "required": True},
+    {"id": "Q1", "type": "mixed", "text": "受試者編號", "required": True},
     {"id": "Q2", "type": "number", "text": "年齡"},
     {"id": "Q3", "type": "choice", "text": "性別", "options": ["男", "女", "其他", "無關"]},
     {"id": "Q4", "type": "choice", "text": "教育水準", "options": EDUCATION_LIST},
@@ -125,7 +130,7 @@ QUESTIONS_LIST = [
     {"id": "Q17", "type": "table",
      "text": "如果您曾經參加過任何標準化語言能力測驗（例如：TOEFL, IELTS, TOEIC 等），請列出每種測驗的名稱，所考語言和分數。如果不記得確切的分數，可以列出“粗估得分”。",
      "rows": FOUR_ROWS_LIST,
-     "columns": {"考試名稱": "text", "考試年份": "number", "所考語言": "text", "分數": "text", "粗估得分": "text"}},
+     "columns": {"考試名稱": "mixed", "考試年份": "year", "所考語言": "text", "分數": "mixed", "粗估得分": "mixed"}},
 
     {"id": "Q18", "type": "table",
      "text": "請估算您每天在做下列活動時，使用每種所會的語言的時間大約有幾小時（包括母語）。",
@@ -220,7 +225,8 @@ app = Flask(__name__)
 @app.route("/")
 def show_form():
     """The questionnaire."""
-    return render_template("LHQ3_form.html", questions=QUESTIONS_LIST, cell_name=cell_name)
+    years_LIST = list(range(datetime.now().year, FIRST_YEAR_INT - 1, -1))    # newest year first
+    return render_template("LHQ3_form.html", questions=QUESTIONS_LIST, cell_name=cell_name, years=years_LIST)
 
 
 @app.route("/submit", methods=["POST"])

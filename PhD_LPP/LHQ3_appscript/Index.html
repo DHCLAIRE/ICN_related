@@ -16,7 +16,7 @@
   .note { margin: 0 0 6px; font-size: 14px; color: #51606c; }
 
   input, select, textarea, button { font: inherit; color: inherit; }
-  input[type=text], input[type=number], select, textarea {
+  input[type=text], select, textarea {
     width: 100%; padding: 7px 8px; background: white; border: 1px solid #8b9aa6; border-radius: 4px; }
   .single { max-width: 360px; }
   input[type=radio], input[type=checkbox] { width: 20px; height: 20px; accent-color: #1d6379; vertical-align: middle; }
@@ -31,6 +31,10 @@
   th, td { padding: 6px; text-align: left; border-bottom: 1px solid #e3e9ed; min-width: 92px; }
   th { font-size: 15px; vertical-align: bottom; }
   td:first-child { min-width: 120px; }
+
+  /* short message at the bottom of the screen when something cannot be typed in a box */
+  #hint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 20px;
+          background: #8c2f1b; color: white; border-radius: 4px; }
 
   button { padding: 12px 40px; background: #1d6379; color: white; border: 0; border-radius: 4px; cursor: pointer; }
   button:disabled { background: #8b9aa6; cursor: default; }
@@ -54,13 +58,17 @@
     <p class="note"><?= note ?></p>
     <? } ?>
 
-    <? if (q.type === "text") { ?>
+    <? if (q.type === "mixed") { ?>
     <!-- the pattern means: at least one character that is not a space -->
     <input class="single" type="text" name="<?= q.id ?>" aria-label="<?= q.text ?>"
            <? if (q.required) { ?>required pattern=".*\S.*"<? } ?>>
 
+    <? } else if (q.type === "text") { ?>
+    <input class="single" type="text" data-rule="text" name="<?= q.id ?>" aria-label="<?= q.text ?>">
+
     <? } else if (q.type === "number") { ?>
-    <input class="single" type="number" min="0" step="any" name="<?= q.id ?>" aria-label="<?= q.text ?>">
+    <input class="single" type="text" inputmode="decimal" pattern="[0-9]+[.]?[0-9]*|[.][0-9]+" title="請填寫數字" data-rule="number"
+           name="<?= q.id ?>" aria-label="<?= q.text ?>">
 
     <? } else if (q.type === "long_text") { ?>
     <textarea rows="4" name="<?= q.id ?>" aria-label="<?= q.text ?>"></textarea>
@@ -94,9 +102,17 @@
              const name = cellName(q.id, row, column); ?>
         <td>
           <? if (type === "text") { ?>
+          <input type="text" data-rule="text" name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+          <? } else if (type === "mixed") { ?>
           <input type="text" name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
           <? } else if (type === "number") { ?>
-          <input type="number" min="0" step="any" name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+          <input type="text" inputmode="decimal" pattern="[0-9]+[.]?[0-9]*|[.][0-9]+" title="請填寫數字" data-rule="number"
+                 name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+          <? } else if (type === "year") { ?>
+          <select name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
+            <option value=""></option>
+            <? for (const year of years) { ?><option><?= year ?></option><? } ?>
+          </select>
           <? } else if (type === "check") { ?>
           <input type="checkbox" value="1" name="<?= name ?>" aria-label="<?= row ?> <?= column ?>">
           <? } else if (type === "scale") { ?>
@@ -127,6 +143,8 @@
 <p class="note" style="margin-top: 32px">Language History Questionnaire (LHQ3)：<a target="_blank" href="https://blclab.org/lhq3/">https://blclab.org/lhq3/</a></p>
 </main>
 
+<div id="hint" role="alert" hidden></div>
+
 <script>
   const form = document.getElementById("form");
   const button = document.getElementById("submit_button");
@@ -155,6 +173,41 @@
     button.disabled = false;
     message.textContent = "傳送失敗，您的答案尚未送出。請檢查網路連線，然後再按一次「送出問卷」。";
   }
+
+  // ---------------- what can be typed in each box: data-rule="number" or data-rule="text"
+  const RULES = {
+    number: { allowed: /^[0-9]*[.]?[0-9]*$/, hint: "此欄只能填寫數字" },
+    text: { allowed: /^[^0-9０-９]*$/, hint: "此欄只能填寫文字，不能填寫數字" }
+  };
+  const hint = document.getElementById("hint");
+  let hintTimer;
+
+  function checkTyping(event) {
+    const box = event.target;
+    const rule = RULES[box.dataset.rule];
+    // isComposing: a Chinese character is still being typed (注音, 拼音...), so wait until it is finished
+    if (!rule || (event.type === "input" && event.isComposing)) {
+      return;
+    }
+    let value = box.value;
+    if (box.dataset.rule === "number") {
+      value = value.normalize("NFKC").replace("。", ".").trim();    // full-width １２ becomes 12
+    }
+    if (!rule.allowed.test(value)) {
+      value = box.dataset.last || "";    // not allowed: go back to what was there before
+      hint.textContent = rule.hint;
+      hint.hidden = false;
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(function () { hint.hidden = true; }, 2500);
+    }
+    if (box.value !== value) {
+      box.value = value;
+    }
+    box.dataset.last = value;
+  }
+
+  document.addEventListener("input", checkTyping);
+  document.addEventListener("compositionend", checkTyping);
 </script>
 </body>
 </html>
