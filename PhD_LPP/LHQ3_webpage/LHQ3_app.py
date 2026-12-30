@@ -5,7 +5,8 @@
 Language History Questionnaire (LHQ3), Traditional Chinese version, as a webpage
 
 Based on the LHQ3 pdf from https://blclab.org/lhq3/
-Questions 23 and 24 are left out; the other questions keep their original numbers.
+Questions 23 and 24 of the original LHQ3 are left out, so the last three questions are renumbered:
+    Q23, Q24, Q25 here = Q25, Q26, Q27 in the original LHQ3
 
 Before the first run:   pip install flask pandas
 To start:               python LHQ3_app.py
@@ -151,7 +152,7 @@ QUESTIONS_LIST = [
      "scale": AMOUNT_LIST,
      "row_header": "",
      "rows": ["家人", "朋友", "同學", "其他 (同事, 室友等)"],
-     "columns": {"語言 1": "text", "語言 2": "text", "混用頻率": "scale"}},
+     "columns": {"語言 1": "text", "語言 2": "text", "語言 3": "text", "混用頻率": "scale"}},
 
     {"id": "Q21", "type": "table",
      "text": "下列情境中，在聽，說，讀，寫各方面，您覺得用什麼語言最容易溝通或者感到最舒服？您可以在以下的問題中選擇部分或者全部相同的語言。",
@@ -169,13 +170,13 @@ QUESTIONS_LIST = [
      "columns": {"語言": "text", "思考": "scale", "自言自語": "scale", "表達情緒時*": "scale", "做夢": "scale",
                  "算術**": "scale", "記數字***": "scale", "祈禱": "scale"}},
 
-    # Questions 23 and 24 are left out on purpose
+    # Questions 23 and 24 of the original LHQ3 are left out on purpose
 
-    {"id": "Q25", "type": "long_text",
+    {"id": "Q23", "type": "long_text",    # new Q23 = old Q25
      "text": "如果您對於上述問題有其他補充回答，可以更好地描述您的語言背景或使用，請寫在下面的評論框裏。"},
-    {"id": "Q26", "type": "long_text",
+    {"id": "Q24", "type": "long_text",    # new Q24 = old Q26
      "text": "如果您還想提供其他與您的語言背景或使用有關的資訊，請寫在下面的評論框裏。"},
-    {"id": "Q27", "type": "long_text",
+    {"id": "Q25", "type": "long_text",    # new Q25 = old Q27
      "text": "您會說/會使用任何方言嗎？請寫出方言的名稱以及您使用該方言的情況。"},
 ]
 

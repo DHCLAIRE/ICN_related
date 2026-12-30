@@ -2,7 +2,8 @@
 Language History Questionnaire (LHQ3), Traditional Chinese version, as a Google Apps Script web app
 
 Participants open a link, and every finished questionnaire becomes one new row in your Google Sheet.
-Questions 23 and 24 are left out; the other questions keep their original numbers.
+Questions 23 and 24 of the original LHQ3 are left out, so the last three questions are renumbered:
+    Q23, Q24, Q25 here = Q25, Q26, Q27 in the original LHQ3
 
 How to set it up:
     1. Create a new Google Sheet and copy its link into SHEET_LINK_STR below.
@@ -156,7 +157,7 @@ const QUESTIONS_LIST = [
      "columns": {"語言": "text", "思考": "scale", "自言自語": "scale", "表達情緒時*": "scale", "做夢": "scale",
                  "算術**": "scale", "記數字***": "scale", "祈禱": "scale"}},
 
-    // Questions 23 and 24 are left out on purpose
+    // Questions 23 and 24 of the original LHQ3 are left out on purpose
 
     {"id": "Q23", "type": "long_text",  // new Q23 = old Q25
      "text": "如果您對於上述問題有其他補充回答，可以更好地描述您的語言背景或使用，請寫在下面的評論框裏。"},
